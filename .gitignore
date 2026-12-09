@@ -13,5 +13,6 @@ DerivedData/
 .DS_Store
 *.log
 dist
+build
 .env
 out
