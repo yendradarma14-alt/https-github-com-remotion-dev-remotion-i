@@ -29,6 +29,7 @@
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion bundle",
+    "build:preview": "esbuild src/preview/main.tsx --bundle --minify --format=iife --target=es2020 --outfile=public/preview.js",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc"
   },
