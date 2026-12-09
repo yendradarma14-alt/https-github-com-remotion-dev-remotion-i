@@ -21,6 +21,7 @@
   "devDependencies": {
     "@remotion/eslint-config-flat": "4.0.549",
     "@types/react": "19.3.0",
+    "@types/react-dom": "^19.3.0",
     "@types/web": "0.0.166",
     "eslint": "10.15.0",
     "prettier": "3.8.1",
@@ -29,7 +30,7 @@
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion bundle",
-    "build:preview": "esbuild src/preview/main.tsx --bundle --minify --format=iife --target=es2020 --outfile=public/preview.js",
+    "build:preview": "esbuild src/preview/main.tsx --bundle --minify --format=iife --target=es2020 --define:process.env.NODE_ENV='\"production\"' --outfile=public/preview.js",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc"
   },
