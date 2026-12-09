@@ -2,12 +2,30 @@ import { Composition, Folder } from "remotion";
 import { HelloWorld } from "./HelloWorld";
 import { Logo } from "./HelloWorld/Logo";
 import { Title } from "./HelloWorld/Title";
+import { SignInVideo, signInSchema } from "./SignIn/SignInVideo";
 
 // Each <Composition> is an entry in the sidebar!
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
+      <Composition
+        id="SignIn"
+        component={SignInVideo}
+        durationInFrames={180}
+        fps={30}
+        width={1920}
+        height={1080}
+        schema={signInSchema}
+        defaultProps={{
+          brandName: "Remotion Studio",
+          headline: "Welcome back",
+          subtitle: "Sign in to continue creating videos",
+          email: "alex@remotion.dev",
+          accentColor: "#6366f1",
+          secondaryColor: "#22d3ee",
+        }}
+      />
       <Folder name="Elements">
         <Composition
           id="Logo"
