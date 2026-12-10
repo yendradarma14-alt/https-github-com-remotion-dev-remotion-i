@@ -3,8 +3,10 @@ import {
   AbsoluteFill,
   continueRender,
   delayRender,
+  getRemotionEnvironment,
   interpolate,
   spring,
+  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -83,6 +85,76 @@ const FONT_FAMILY =
 const MONO_FONT =
   "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
+const FONT_SPECS = [
+  {
+    family: "Plus Jakarta Sans",
+    weight: "600",
+    file: "fonts/plus-jakarta-sans-latin-600-normal.woff2",
+  },
+  {
+    family: "Plus Jakarta Sans",
+    weight: "700",
+    file: "fonts/plus-jakarta-sans-latin-700-normal.woff2",
+  },
+  {
+    family: "Plus Jakarta Sans",
+    weight: "800",
+    file: "fonts/plus-jakarta-sans-latin-800-normal.woff2",
+  },
+  {
+    family: "JetBrains Mono",
+    weight: "600",
+    file: "fonts/jetbrains-mono-latin-600-normal.woff2",
+  },
+  {
+    family: "JetBrains Mono",
+    weight: "700",
+    file: "fonts/jetbrains-mono-latin-700-normal.woff2",
+  },
+  {
+    family: "JetBrains Mono",
+    weight: "800",
+    file: "fonts/jetbrains-mono-latin-800-normal.woff2",
+  },
+] as const;
+
+let editorialFontsPromise: Promise<void> | null = null;
+
+const loadEditorialFontsOnce = (): Promise<void> => {
+  if (editorialFontsPromise) {
+    return editorialFontsPromise;
+  }
+
+  editorialFontsPromise = (async () => {
+    const env = getRemotionEnvironment();
+    const useRemotionStatic = env.isRendering || env.isStudio;
+
+    await Promise.all(
+      FONT_SPECS.map(async ({ family, weight, file }) => {
+        const url = useRemotionStatic ? staticFile(file) : `./public/${file}`;
+        try {
+          const face = new FontFace(family, `url("${url}") format("woff2")`, {
+            weight,
+            style: "normal",
+            display: "block",
+          });
+          const loaded = await face.load();
+          document.fonts.add(loaded);
+        } catch {
+          // Fallback to Google Fonts stylesheet in preview if local fetch unavailable
+          await document.fonts
+            .load(`${weight} 32px '${family}'`)
+            .catch(() => undefined);
+        }
+      }),
+    );
+
+    await document.fonts.ready;
+  })();
+
+  return editorialFontsPromise;
+};
+
 const useEditorialFonts = () => {
   const [handle] = useState(() =>
     typeof window !== "undefined" ? delayRender("Loading editorial fonts") : null,
@@ -100,31 +172,9 @@ const useEditorialFonts = () => {
       }
     };
 
-    const timeout = window.setTimeout(() => {
-      console.log(
-        "FONT_TIMEOUT",
-        Array.from(document.fonts).map((f) => `${f.family}|${f.weight}|${f.status}|${f.unicodeRange}`),
-      );
-      finish();
-    }, 4000);
-    void Promise.all([
-      document.fonts.load("600 32px 'Plus Jakarta Sans'"),
-      document.fonts.load("700 32px 'Plus Jakarta Sans'"),
-      document.fonts.load("800 64px 'Plus Jakarta Sans'"),
-      document.fonts.load("600 22px 'JetBrains Mono'"),
-      document.fonts.load("700 22px 'JetBrains Mono'"),
-      document.fonts.load("800 22px 'JetBrains Mono'"),
-      document.fonts.ready,
-    ])
-      .then(() => {
-        console.log(
-          "FONT_LOADED",
-          Array.from(document.fonts).map((f) => `${f.family}|${f.weight}|${f.status}`),
-        );
-      })
-      .catch((err) => {
-        console.log("FONT_ERR", String(err));
-      })
+    const timeout = window.setTimeout(finish, 6000);
+    void loadEditorialFontsOnce()
+      .catch(() => undefined)
       .finally(() => {
         window.clearTimeout(timeout);
         finish();

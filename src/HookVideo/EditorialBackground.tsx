@@ -3,6 +3,20 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 
 export type EditorialVariant = "identity" | "impact" | "suspects" | "recap";
 
+const hexToRgba = (hex: string, alpha: number): string => {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) {
+    return `rgba(239, 68, 68, ${alpha})`;
+  }
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return `rgba(239, 68, 68, ${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
 export const EditorialBackground: React.FC<{
   readonly accentColor: string;
   readonly secondaryColor: string;
@@ -25,38 +39,38 @@ export const EditorialBackground: React.FC<{
           ? "radial-gradient(circle at 50% 34%, #1a120d 0%, #0a0b11 58%, #050508 100%)"
           : "radial-gradient(circle at 50% 50%, #1c0c13 0%, #090a10 62%, #040407 100%)";
 
-  const orbSize = isPortrait ? 660 : 760;
+  const orbSize = isPortrait ? 1120 : 1240;
+  const primaryAlpha =
+    variant === "impact" ? 0.34 : variant === "suspects" ? 0.2 : 0.24;
+  const secondaryAlpha =
+    variant === "suspects" ? 0.26 : variant === "impact" ? 0.12 : 0.16;
 
   return (
     <AbsoluteFill style={{ background: primaryBg, overflow: "hidden" }}>
-      {/* Primary atmospheric orb */}
+      {/* Primary soft atmospheric glow (smooth multi-stop gradient, fast in software & GPU) */}
       <div
         style={{
           position: "absolute",
-          left: isPortrait ? "8%" : "16%",
-          top: isPortrait ? "12%" : "8%",
+          left: isPortrait ? "-10%" : "4%",
+          top: isPortrait ? "2%" : "-8%",
           width: orbSize,
           height: orbSize,
           borderRadius: "50%",
-          background: accentColor,
-          opacity: variant === "impact" ? 0.28 : variant === "suspects" ? 0.16 : 0.2,
-          filter: "blur(150px)",
+          background: `radial-gradient(circle, ${hexToRgba(accentColor, primaryAlpha)} 0%, ${hexToRgba(accentColor, primaryAlpha * 0.45)} 34%, ${hexToRgba(accentColor, 0)} 70%)`,
           transform: `translate(${driftX}px, ${driftY}px)`,
         }}
       />
 
-      {/* Secondary atmospheric orb */}
+      {/* Secondary soft atmospheric glow */}
       <div
         style={{
           position: "absolute",
-          right: isPortrait ? "4%" : "10%",
-          bottom: isPortrait ? "12%" : "6%",
-          width: orbSize * 0.85,
-          height: orbSize * 0.85,
+          right: isPortrait ? "-12%" : "0%",
+          bottom: isPortrait ? "2%" : "-10%",
+          width: orbSize * 0.9,
+          height: orbSize * 0.9,
           borderRadius: "50%",
-          background: secondaryColor,
-          opacity: variant === "suspects" ? 0.22 : variant === "impact" ? 0.1 : 0.14,
-          filter: "blur(150px)",
+          background: `radial-gradient(circle, ${hexToRgba(secondaryColor, secondaryAlpha)} 0%, ${hexToRgba(secondaryColor, secondaryAlpha * 0.45)} 34%, ${hexToRgba(secondaryColor, 0)} 70%)`,
           transform: `translate(${-driftX * 0.9}px, ${-driftY * 0.8}px)`,
         }}
       />
