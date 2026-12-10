@@ -1,33 +1,20 @@
 import React, { useRef, useState } from "react";
 import { Player, type PlayerRef } from "@remotion/player";
 import {
+  HOOK_DEFAULT_PROPS,
   HOOK_DURATION_IN_FRAMES,
+  HOOK_FPS,
+  HOOK_SCENE_STARTS,
   HookTransitionVideo,
   type HookTransitionProps,
 } from "../HookVideo/HookTransitionVideo";
-
-const DEFAULT_PROPS: HookTransitionProps = {
-  locationTag: "SMAN 7 MALANG",
-  ageTag: "USIA 17 TAHUN",
-  openingLine1: "Siswi SMAN 7 Malang,",
-  openingLine2: "17 tahun,",
-  openingHighlight: "meninggal",
-  openingRest: "setelah diduga dikeroyok",
-  openingEnding: "empat remaja seusianya.",
-  socialLead:
-    "Banyak yang bilang di kolom komentar, berita yang tersebar pada media sosial:",
-  quoteLeft: "‘Hukum mati aja!’",
-  quoteRight: "‘Paling cuma dipulangkan ke orang tua.’",
-  accentColor: "#ef4444",
-  secondaryColor: "#f59e0b",
-};
 
 type FormatMode = "portrait" | "landscape";
 
 export const App: React.FC = () => {
   const playerRef = useRef<PlayerRef>(null);
   const [format, setFormat] = useState<FormatMode>("portrait");
-  const [props, setProps] = useState<HookTransitionProps>(DEFAULT_PROPS);
+  const [props, setProps] = useState<HookTransitionProps>(HOOK_DEFAULT_PROPS);
   const [showEditor, setShowEditor] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -43,14 +30,14 @@ export const App: React.FC = () => {
     ? "./public/hook-vertikal.mp4"
     : "./public/hook-landscape.mp4";
   const activeDownloadName = isPortrait
-    ? "hook-sman7-malang-9x16.mp4"
-    : "hook-sman7-malang-16x9.mp4";
+    ? "hook-sman7-malang-16s-9x16.mp4"
+    : "hook-sman7-malang-16s-16x9.mp4";
   const otherDownloadHref = isPortrait
     ? "./public/hook-landscape.mp4"
     : "./public/hook-vertikal.mp4";
   const otherDownloadName = isPortrait
-    ? "hook-sman7-malang-16x9.mp4"
-    : "hook-sman7-malang-9x16.mp4";
+    ? "hook-sman7-malang-16s-16x9.mp4"
+    : "hook-sman7-malang-16s-9x16.mp4";
 
   const seekTo = (frame: number) => {
     playerRef.current?.seekTo(frame);
@@ -111,7 +98,7 @@ export const App: React.FC = () => {
                   boxShadow: "0 0 10px #ef4444",
                 }}
               />
-              Remotion Hook Video • 30 FPS • 12 Detik
+              Remotion Hook Video • 30 FPS • 16 Detik
             </div>
             <h1
               style={{
@@ -196,7 +183,7 @@ export const App: React.FC = () => {
               component={HookTransitionVideo}
               inputProps={props}
               durationInFrames={HOOK_DURATION_IN_FRAMES}
-              fps={30}
+              fps={HOOK_FPS}
               compositionWidth={compWidth}
               compositionHeight={compHeight}
               style={{
@@ -244,7 +231,7 @@ export const App: React.FC = () => {
                 color: "#cbd5e1",
               }}
             >
-              H.264 • 30 FPS • 12 Detik •{" "}
+              H.264 • 30 FPS • 16 Detik •{" "}
               {isPortrait
                 ? "1080×1920 (Reels / TikTok / Shorts)"
                 : "1920×1080 (YouTube / Landscape)"}
@@ -322,24 +309,31 @@ export const App: React.FC = () => {
         >
           <button
             type="button"
-            onClick={() => seekTo(0)}
+            onClick={() => seekTo(HOOK_SCENE_STARTS.identity)}
             style={chipButtonStyle}
           >
-            01 · Kasus SMAN 7 Malang
+            01 · Identitas (0:00)
           </button>
           <button
             type="button"
-            onClick={() => seekTo(116)}
+            onClick={() => seekTo(HOOK_SCENE_STARTS.impact)}
             style={chipButtonStyle}
           >
-            02 · Transisi Kolom Komentar
+            02 · Insiden (0:04)
           </button>
           <button
             type="button"
-            onClick={() => seekTo(220)}
+            onClick={() => seekTo(HOOK_SCENE_STARTS.suspects)}
             style={chipButtonStyle}
           >
-            03 · Dua Kutub Komentar
+            03 · 4 Remaja (0:08)
+          </button>
+          <button
+            type="button"
+            onClick={() => seekTo(HOOK_SCENE_STARTS.recap)}
+            style={chipButtonStyle}
+          >
+            04 · Ringkasan & Transisi (0:11)
           </button>
           <button
             type="button"
@@ -374,44 +368,49 @@ export const App: React.FC = () => {
             }}
           >
             <Field
-              label="Baris 1"
-              value={props.openingLine1}
-              onChange={(v) => setProps({ ...props, openingLine1: v })}
+              label="Tag Lokasi"
+              value={props.locationTag}
+              onChange={(v) => setProps({ ...props, locationTag: v })}
             />
             <Field
-              label="Baris 2 (Usia)"
-              value={props.openingLine2}
-              onChange={(v) => setProps({ ...props, openingLine2: v })}
+              label="Tag Kota"
+              value={props.cityTag}
+              onChange={(v) => setProps({ ...props, cityTag: v })}
+            />
+            <Field
+              label="Subjek Utama"
+              value={props.subjectLine}
+              onChange={(v) => setProps({ ...props, subjectLine: v })}
+            />
+            <Field
+              label="Angka Usia"
+              value={props.ageNumber}
+              onChange={(v) => setProps({ ...props, ageNumber: v })}
+            />
+            <Field
+              label="Satuan Usia"
+              value={props.ageUnit}
+              onChange={(v) => setProps({ ...props, ageUnit: v })}
             />
             <Field
               label="Kata Highlight Merah"
-              value={props.openingHighlight}
-              onChange={(v) => setProps({ ...props, openingHighlight: v })}
+              value={props.impactWord}
+              onChange={(v) => setProps({ ...props, impactWord: v })}
             />
             <Field
-              label="Lanjutan Kalimat 1"
-              value={props.openingRest}
-              onChange={(v) => setProps({ ...props, openingRest: v })}
+              label="Keterangan Peristiwa"
+              value={props.causeLine}
+              onChange={(v) => setProps({ ...props, causeLine: v })}
             />
             <Field
-              label="Penutup Kalimat 1"
-              value={props.openingEnding}
-              onChange={(v) => setProps({ ...props, openingEnding: v })}
+              label="Jumlah Pelaku"
+              value={props.perpetratorCount}
+              onChange={(v) => setProps({ ...props, perpetratorCount: v })}
             />
             <Field
-              label="Pengantar Media Sosial"
-              value={props.socialLead}
-              onChange={(v) => setProps({ ...props, socialLead: v })}
-            />
-            <Field
-              label="Kutipan Komentar 1"
-              value={props.quoteLeft}
-              onChange={(v) => setProps({ ...props, quoteLeft: v })}
-            />
-            <Field
-              label="Kutipan Komentar 2"
-              value={props.quoteRight}
-              onChange={(v) => setProps({ ...props, quoteRight: v })}
+              label="Penutup Redaksi"
+              value={props.perpetratorLine}
+              onChange={(v) => setProps({ ...props, perpetratorLine: v })}
             />
           </section>
         )}
