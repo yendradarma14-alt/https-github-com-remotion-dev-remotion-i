@@ -17,15 +17,162 @@
         padding: 0;
         background: #050508;
         color: #f8fafc;
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         -webkit-font-smoothing: antialiased;
+      }
+      #fallback {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        box-sizing: border-box;
+      }
+      .fb-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #fca5a5;
+        margin-bottom: 6px;
+      }
+      .fb-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #ef4444;
+        box-shadow: 0 0 10px #ef4444;
+      }
+      .fb-title {
+        margin: 0 0 8px;
+        font-size: clamp(22px, 4vw, 28px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .fb-sub {
+        margin: 0 0 20px;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      .fb-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 18px;
+        align-items: start;
+      }
+      .fb-card {
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 18px;
+        padding: 16px;
+      }
+      .fb-card h2 {
+        margin: 0 0 12px;
+        font-size: 15px;
+        font-weight: 800;
+      }
+      .fb-card video {
+        width: 100%;
+        border-radius: 12px;
+        background: #000;
+        display: block;
+        margin-bottom: 12px;
+        max-height: 480px;
+      }
+      .fb-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
+        text-decoration: none;
+        padding: 11px 16px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 800;
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
+
+    <main id="fallback">
+      <div class="fb-badge"><span class="fb-dot"></span>Remotion Hook Video • 30 FPS • 16 Detik</div>
+      <h1 class="fb-title">Video Transisi Hook — Kasus SMAN 7 Malang</h1>
+      <p id="fallback-status" class="fb-sub">
+        Memuat studio interaktif… Anda juga bisa langsung memutar atau mengunduh video MP4 di bawah ini.
+      </p>
+      <div class="fb-grid">
+        <section class="fb-card">
+          <h2>9:16 Vertikal (Reels / TikTok / Shorts)</h2>
+          <video controls playsinline preload="metadata" src="./public/hook-vertikal.mp4"></video>
+          <a class="fb-btn" href="./public/hook-vertikal.mp4" download="hook-sman7-malang-16s-9x16.mp4">
+            Download MP4 (9:16 Vertikal)
+          </a>
+        </section>
+        <section class="fb-card">
+          <h2>16:9 Landscape (YouTube)</h2>
+          <video controls playsinline preload="metadata" src="./public/hook-landscape.mp4"></video>
+          <a class="fb-btn" href="./public/hook-landscape.mp4" download="hook-sman7-malang-16s-16x9.mp4">
+            Download MP4 (16:9 Landscape)
+          </a>
+        </section>
+      </div>
+    </main>
+
     <script>
       window.process = window.process || { env: { NODE_ENV: "production" } };
+      (function () {
+        var root = document.getElementById("root");
+        var fallback = document.getElementById("fallback");
+        var status = document.getElementById("fallback-status");
+        var hadError = false;
+
+        function showFallback(msg) {
+          hadError = true;
+          if (fallback) fallback.style.display = "block";
+          if (status && msg) status.textContent = msg;
+        }
+
+        function hideFallbackIfMounted() {
+          if (hadError || !root || !fallback) return;
+          if (root.childElementCount > 0) {
+            var vids = fallback.querySelectorAll("video");
+            for (var i = 0; i < vids.length; i++) {
+              try {
+                vids[i].pause();
+              } catch (e) {}
+            }
+            fallback.style.display = "none";
+          }
+        }
+
+        window.addEventListener("error", function () {
+          if (!root || root.childElementCount === 0) {
+            showFallback("Menampilkan pemutar video langsung (MP4 siap diputar & diunduh).");
+          }
+        });
+
+        if (root && typeof MutationObserver !== "undefined") {
+          var obs = new MutationObserver(function () {
+            hideFallbackIfMounted();
+          });
+          obs.observe(root, { childList: true });
+        }
+
+        window.__onPreviewLoadError = function () {
+          showFallback("Menampilkan pemutar video langsung (MP4 siap diputar & diunduh).");
+        };
+      })();
     </script>
-    <script src="./public/preview.js"></script>
+    <script
+      src="./public/preview.js"
+      defer
+      onerror="window.__onPreviewLoadError && window.__onPreviewLoadError()"
+    ></script>
   </body>
 </html>
