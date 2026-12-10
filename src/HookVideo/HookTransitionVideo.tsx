@@ -41,9 +41,6 @@ const FONT_FAMILY =
 const MONO_FONT =
   "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
-const GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800;900&display=swap";
-
 const useEditorialFonts = () => {
   const [handle] = useState(() =>
     typeof window !== "undefined" ? delayRender("Loading editorial fonts") : null,
@@ -61,32 +58,25 @@ const useEditorialFonts = () => {
       }
     };
 
-    const existing = document.querySelector<HTMLLinkElement>(
-      'link[data-editorial-fonts="true"]',
-    );
-
-    const waitFonts = () => {
-      const timeout = window.setTimeout(finish, 4000);
-      void document.fonts.ready.then(() => {
+    const timeout = window.setTimeout(finish, 4000);
+    void Promise.all([
+      document.fonts.load("600 32px 'Plus Jakarta Sans'"),
+      document.fonts.load("700 32px 'Plus Jakarta Sans'"),
+      document.fonts.load("800 64px 'Plus Jakarta Sans'"),
+      document.fonts.load("600 22px 'JetBrains Mono'"),
+      document.fonts.load("700 22px 'JetBrains Mono'"),
+      document.fonts.load("800 22px 'JetBrains Mono'"),
+      document.fonts.ready,
+    ])
+      .catch(() => undefined)
+      .finally(() => {
         window.clearTimeout(timeout);
         finish();
       });
-    };
-
-    if (existing) {
-      waitFonts();
-    } else {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = GOOGLE_FONTS_URL;
-      link.dataset.editorialFonts = "true";
-      link.onload = waitFonts;
-      link.onerror = finish;
-      document.head.appendChild(link);
-    }
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeout);
     };
   }, [handle]);
 };
