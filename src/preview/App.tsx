@@ -39,6 +39,19 @@ export const App: React.FC = () => {
     ? "npx remotion render HookVertikal out/hook-vertikal.mp4"
     : "npx remotion render HookLandscape out/hook-landscape.mp4";
 
+  const activeDownloadHref = isPortrait
+    ? "./public/hook-vertikal.mp4"
+    : "./public/hook-landscape.mp4";
+  const activeDownloadName = isPortrait
+    ? "hook-sman7-malang-9x16.mp4"
+    : "hook-sman7-malang-16x9.mp4";
+  const otherDownloadHref = isPortrait
+    ? "./public/hook-landscape.mp4"
+    : "./public/hook-vertikal.mp4";
+  const otherDownloadName = isPortrait
+    ? "hook-sman7-malang-16x9.mp4"
+    : "hook-sman7-malang-9x16.mp4";
+
   const seekTo = (frame: number) => {
     playerRef.current?.seekTo(frame);
     playerRef.current?.play();
@@ -197,6 +210,105 @@ export const App: React.FC = () => {
             />
           </div>
         </div>
+
+        {/* Direct MP4 Download Bar */}
+        <section
+          style={{
+            borderRadius: 18,
+            padding: "16px 18px",
+            marginBottom: 20,
+            background:
+              "linear-gradient(135deg, rgba(239, 68, 68, 0.14) 0%, rgba(15, 23, 42, 0.78) 65%)",
+            border: "1px solid rgba(239, 68, 68, 0.35)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <div>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 800,
+                color: "#ffffff",
+                marginBottom: 3,
+              }}
+            >
+              Video MP4 Siap Diunduh
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                color: "#cbd5e1",
+              }}
+            >
+              H.264 • 30 FPS • 12 Detik •{" "}
+              {isPortrait
+                ? "1080×1920 (Reels / TikTok / Shorts)"
+                : "1920×1080 (YouTube / Landscape)"}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 10,
+              alignItems: "center",
+            }}
+          >
+            <a
+              href={activeDownloadHref}
+              download={activeDownloadName}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                textDecoration: "none",
+                padding: "11px 18px",
+                borderRadius: 12,
+                background: "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+                color: "#ffffff",
+                fontSize: 14,
+                fontWeight: 800,
+                boxShadow: "0 10px 26px rgba(239, 68, 68, 0.35)",
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"
+                  stroke="#ffffff"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Download MP4 ({isPortrait ? "9:16 Vertikal" : "16:9 Landscape"})
+            </a>
+
+            <a
+              href={otherDownloadHref}
+              download={otherDownloadName}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                textDecoration: "none",
+                padding: "10px 14px",
+                borderRadius: 12,
+                background: "rgba(255,255,255,0.08)",
+                border: "1px solid rgba(255,255,255,0.16)",
+                color: "#e2e8f0",
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              {isPortrait ? "Download 16:9" : "Download 9:16"}
+            </a>
+          </div>
+        </section>
 
         {/* Scene Jump Controls */}
         <div
