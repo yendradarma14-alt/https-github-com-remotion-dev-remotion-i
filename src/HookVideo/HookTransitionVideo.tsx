@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   AbsoluteFill,
+  continueRender,
+  delayRender,
   interpolate,
   spring,
   useCurrentFrame,
@@ -38,6 +40,56 @@ const FONT_FAMILY =
   "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 const MONO_FONT =
   "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+
+const GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800;900&display=swap";
+
+const useEditorialFonts = () => {
+  const [handle] = useState(() =>
+    typeof window !== "undefined" ? delayRender("Loading editorial fonts") : null,
+  );
+
+  useEffect(() => {
+    if (handle === null || typeof document === "undefined") {
+      return;
+    }
+
+    let cancelled = false;
+    const finish = () => {
+      if (!cancelled) {
+        continueRender(handle);
+      }
+    };
+
+    const existing = document.querySelector<HTMLLinkElement>(
+      'link[data-editorial-fonts="true"]',
+    );
+
+    const waitFonts = () => {
+      const timeout = window.setTimeout(finish, 4000);
+      void document.fonts.ready.then(() => {
+        window.clearTimeout(timeout);
+        finish();
+      });
+    };
+
+    if (existing) {
+      waitFonts();
+    } else {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = GOOGLE_FONTS_URL;
+      link.dataset.editorialFonts = "true";
+      link.onload = waitFonts;
+      link.onerror = finish;
+      document.head.appendChild(link);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [handle]);
+};
 
 /**
  * Shared top/bottom editorial chrome (timecode, corner brackets, progress)
@@ -1046,10 +1098,38 @@ const SceneQuoteClash: React.FC<HookTransitionProps> = ({
                 borderTop: "1px solid rgba(255,255,255,0.12)",
               }}
             >
-              <span style={{ color: "#fca5a5", fontWeight: 700 }}>
-                ♥ {angryCount.toLocaleString("id-ID")}
+              <span
+                style={{
+                  color: "#fca5a5",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#fca5a5">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+                {angryCount.toLocaleString("id-ID")}
               </span>
-              <span>💬 619 balasan</span>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+                    stroke="#cbd5e1"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                619 balasan
+              </span>
             </div>
           </div>
 
@@ -1182,10 +1262,38 @@ const SceneQuoteClash: React.FC<HookTransitionProps> = ({
                 borderTop: "1px solid rgba(255,255,255,0.12)",
               }}
             >
-              <span style={{ color: "#fde68a", fontWeight: 700 }}>
-                ♥ {skepticCount.toLocaleString("id-ID")}
+              <span
+                style={{
+                  color: "#fde68a",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#fde68a">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+                {skepticCount.toLocaleString("id-ID")}
               </span>
-              <span>💬 412 balasan</span>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+                    stroke="#cbd5e1"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                412 balasan
+              </span>
             </div>
           </div>
         </div>
@@ -1214,6 +1322,8 @@ const SceneQuoteClash: React.FC<HookTransitionProps> = ({
 export const HOOK_DURATION_IN_FRAMES = 360; // 12 seconds @ 30fps
 
 export const HookTransitionVideo: React.FC<HookTransitionProps> = (props) => {
+  useEditorialFonts();
+
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={125}>
