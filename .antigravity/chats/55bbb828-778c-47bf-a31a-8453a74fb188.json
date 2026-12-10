@@ -100,6 +100,18 @@
       "created_at": "2026-12-10T13:22:48.397Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "9fcfe55d-1916-47ec-b011-8f42b07107ab",
+      "role": "agent",
+      "content": "[MODEL_UNAVAILABLE] This model isn't available for your account on this computer.\nPick another model in the app and send your message again.",
+      "status": "error",
+      "model": "gemini-4-neon-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "ddd5e131-1cb0-4a5f-a121-ff7d83143323",
+      "created_at": "2026-12-10T13:25:18.110Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
