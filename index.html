@@ -860,9 +860,17 @@
           var href = anchor.getAttribute("href") || "";
           if (href.indexOf("hook-vertikal.mp4") !== -1) {
             ev.preventDefault();
+            rootEl.classList.remove("visible");
+            studioBar.classList.remove("visible");
+            playerApp.style.display = "block";
+            if (currentFormat !== "portrait") selectFormat("portrait");
             handleDownload("portrait");
           } else if (href.indexOf("hook-landscape.mp4") !== -1) {
             ev.preventDefault();
+            rootEl.classList.remove("visible");
+            studioBar.classList.remove("visible");
+            playerApp.style.display = "block";
+            if (currentFormat !== "landscape") selectFormat("landscape");
             handleDownload("landscape");
           }
         });
