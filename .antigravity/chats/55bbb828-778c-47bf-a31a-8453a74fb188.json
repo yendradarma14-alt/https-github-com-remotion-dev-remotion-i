@@ -220,6 +220,18 @@
       "created_at": "2026-12-10T16:28:26.659Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "b89af707-cd20-4e8f-9eb4-46f2638a9672",
+      "role": "agent",
+      "content": "Google's servers are busy right now, so the agent couldn't answer.\nSend your message again in a moment — or pick another model in the app, which usually goes through straight away.",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "27fe8f2d-ac91-4726-b085-a3a8acf99020",
+      "created_at": "2026-12-10T16:36:42.745Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
