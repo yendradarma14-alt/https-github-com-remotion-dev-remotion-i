@@ -21,20 +21,62 @@ import { EditorialBackground } from "./EditorialBackground";
 
 export const hookTransitionSchema = z.object({
   locationTag: z.string(),
-  ageTag: z.string(),
-  openingLine1: z.string(),
-  openingLine2: z.string(),
-  openingHighlight: z.string(),
-  openingRest: z.string(),
-  openingEnding: z.string(),
-  socialLead: z.string(),
-  quoteLeft: z.string(),
-  quoteRight: z.string(),
+  cityTag: z.string(),
+  subjectLine: z.string(),
+  ageNumber: z.string(),
+  ageUnit: z.string(),
+  impactWord: z.string(),
+  causeLine: z.string(),
+  perpetratorCount: z.string(),
+  perpetratorLine: z.string(),
   accentColor: zColor(),
   secondaryColor: zColor(),
 });
 
 export type HookTransitionProps = z.infer<typeof hookTransitionSchema>;
+
+export const HOOK_DEFAULT_PROPS: HookTransitionProps = {
+  locationTag: "SMAN 7 MALANG",
+  cityTag: "MALANG, JAWA TIMUR",
+  subjectLine: "Siswi SMAN 7 Malang,",
+  ageNumber: "17",
+  ageUnit: "tahun,",
+  impactWord: "meninggal",
+  causeLine: "setelah diduga dikeroyok",
+  perpetratorCount: "empat",
+  perpetratorLine: "remaja seusianya.",
+  accentColor: "#ef4444",
+  secondaryColor: "#f59e0b",
+};
+
+// Timing layout: 132 + 126 + 126 + 142 - (16 + 14 + 16) = 480 frames = 16.0s @ 30fps
+export const HOOK_FPS = 30;
+export const HOOK_DURATION_IN_FRAMES = 480;
+
+const SCENE_1_DURATION = 132;
+const TRANSITION_1_DURATION = 16;
+const SCENE_2_DURATION = 126;
+const TRANSITION_2_DURATION = 14;
+const SCENE_3_DURATION = 126;
+const TRANSITION_3_DURATION = 16;
+const SCENE_4_DURATION = 142;
+
+export const HOOK_SCENE_STARTS = {
+  identity: 0,
+  impact: SCENE_1_DURATION - TRANSITION_1_DURATION, // 116
+  suspects:
+    SCENE_1_DURATION -
+    TRANSITION_1_DURATION +
+    SCENE_2_DURATION -
+    TRANSITION_2_DURATION, // 228
+  recap:
+    SCENE_1_DURATION -
+    TRANSITION_1_DURATION +
+    SCENE_2_DURATION -
+    TRANSITION_2_DURATION +
+    SCENE_3_DURATION -
+    TRANSITION_3_DURATION, // 338
+} as const;
 
 const FONT_FAMILY =
   "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
@@ -81,25 +123,84 @@ const useEditorialFonts = () => {
   }, [handle]);
 };
 
+const formatTimecode = (frame: number, fps: number): string => {
+  const totalSeconds = Math.floor(frame / fps);
+  const secs = String(totalSeconds).padStart(2, "0");
+  const subFrames = String(frame % fps).padStart(2, "0");
+  return `00:${secs}:${subFrames}`;
+};
+
 /**
- * Shared top/bottom editorial chrome (timecode, corner brackets, progress)
+ * Persistent global broadcast HUD rendered cleanly above scene transitions
  */
-const EditorialFrameChrome: React.FC<{
-  readonly tag: string;
+const GlobalEditorialHud: React.FC<{
   readonly accentColor: string;
-  readonly step: number;
-  readonly totalSteps: number;
-  readonly progress: number;
-}> = ({ tag, accentColor, step, totalSteps, progress }) => {
+  readonly secondaryColor: string;
+}> = ({ accentColor, secondaryColor }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps, durationInFrames } = useVideoConfig();
   const isPortrait = height > width;
   const padX = isPortrait ? 64 : 84;
-  const padY = isPortrait ? 86 : 52;
+  const padY = isPortrait ? 84 : 48;
   const pulse = 0.45 + 0.55 * Math.abs(Math.sin(frame / 9));
+
+  const step =
+    frame < HOOK_SCENE_STARTS.impact + 8
+      ? 1
+      : frame < HOOK_SCENE_STARTS.suspects + 7
+        ? 2
+        : frame < HOOK_SCENE_STARTS.recap + 8
+          ? 3
+          : 4;
+
+  const stepLabels = [
+    "BERITA UTAMA • MALANG",
+    "INSIDEN TRAGIS",
+    "TERDUGA PELAKU",
+    "RINGKASAN KASUS",
+  ];
+
+  const activeColor = step === 3 ? secondaryColor : accentColor;
+  const progressPct = Math.min(100, Math.max(0, (frame / (durationInFrames - 1)) * 100));
+
+  const segments = [
+    { start: 0, end: HOOK_SCENE_STARTS.impact },
+    { start: HOOK_SCENE_STARTS.impact, end: HOOK_SCENE_STARTS.suspects },
+    { start: HOOK_SCENE_STARTS.suspects, end: HOOK_SCENE_STARTS.recap },
+    { start: HOOK_SCENE_STARTS.recap, end: durationInFrames },
+  ];
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {/* Subtle broadcast corner reticles */}
+      {[
+        { top: padY - 18, left: padX - 18, borderTop: true, borderLeft: true },
+        { top: padY - 18, right: padX - 18, borderTop: true, borderRight: true },
+        { bottom: padY - 18, left: padX - 18, borderBottom: true, borderLeft: true },
+        { bottom: padY - 18, right: padX - 18, borderBottom: true, borderRight: true },
+      ].map((pos, idx) => (
+        <div
+          key={idx}
+          style={{
+            position: "absolute",
+            width: 24,
+            height: 24,
+            top: pos.top,
+            bottom: pos.bottom,
+            left: pos.left,
+            right: pos.right,
+            borderTop: pos.borderTop ? "2px solid rgba(255,255,255,0.22)" : undefined,
+            borderBottom: pos.borderBottom
+              ? "2px solid rgba(255,255,255,0.22)"
+              : undefined,
+            borderLeft: pos.borderLeft ? "2px solid rgba(255,255,255,0.22)" : undefined,
+            borderRight: pos.borderRight
+              ? "2px solid rgba(255,255,255,0.22)"
+              : undefined,
+          }}
+        />
+      ))}
+
       {/* Top editorial bar */}
       <div
         style={{
@@ -118,84 +219,133 @@ const EditorialFrameChrome: React.FC<{
             display: "flex",
             alignItems: "center",
             gap: 14,
-            padding: "10px 20px",
+            padding: "10px 22px",
             borderRadius: 999,
-            background: "rgba(15, 23, 42, 0.72)",
-            border: "1px solid rgba(255,255,255,0.14)",
+            background: "rgba(9, 11, 18, 0.78)",
+            border: "1px solid rgba(255,255,255,0.16)",
+            boxShadow: "0 10px 28px rgba(0,0,0,0.35)",
           }}
         >
           <span
             style={{
-              width: 12,
-              height: 12,
+              width: 11,
+              height: 11,
               borderRadius: "50%",
-              background: accentColor,
+              background: activeColor,
               opacity: pulse,
-              boxShadow: `0 0 14px ${accentColor}`,
+              boxShadow: `0 0 14px ${activeColor}`,
             }}
           />
           <span
             style={{
               fontSize: isPortrait ? 20 : 18,
               fontWeight: 700,
-              letterSpacing: "0.1em",
+              letterSpacing: "0.09em",
               color: "#f8fafc",
             }}
           >
-            {tag}
+            {stepLabels[step - 1]}
           </span>
         </div>
 
         <div
           style={{
-            fontSize: isPortrait ? 20 : 18,
-            fontWeight: 600,
-            letterSpacing: "0.08em",
-            color: "rgba(226, 232, 240, 0.72)",
+            display: "flex",
+            alignItems: "center",
+            gap: 16,
+            padding: "10px 18px",
+            borderRadius: 999,
+            background: "rgba(9, 11, 18, 0.68)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            fontSize: isPortrait ? 19 : 17,
+            fontWeight: 700,
+            letterSpacing: "0.06em",
+            color: "#cbd5e1",
           }}
         >
-          0{step} / 0{totalSteps}
+          <span>{formatTimecode(frame, fps)}</span>
+          <span style={{ color: "rgba(255,255,255,0.28)" }}>|</span>
+          <span style={{ color: "#ffffff" }}>0{step} / 04</span>
         </div>
       </div>
 
-      {/* Bottom progress track */}
+      {/* Bottom 4-segment progress track */}
       <div
         style={{
           position: "absolute",
-          bottom: isPortrait ? 88 : 48,
+          bottom: padY,
           left: padX,
           right: padX,
-          height: 5,
-          borderRadius: 99,
-          background: "rgba(255,255,255,0.12)",
-          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
         }}
       >
         <div
           style={{
-            width: `${Math.min(100, Math.max(0, progress * 100))}%`,
-            height: "100%",
-            borderRadius: 99,
-            background: `linear-gradient(90deg, ${accentColor}, #f59e0b)`,
+            display: "flex",
+            justifyContent: "space-between",
+            fontFamily: MONO_FONT,
+            fontSize: isPortrait ? 17 : 15,
+            fontWeight: 600,
+            letterSpacing: "0.08em",
+            color: "rgba(203, 213, 225, 0.65)",
           }}
-        />
+        >
+          <span>HOOK TRANSISI • 16 DETIK</span>
+          <span>{Math.round(progressPct)}%</span>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            width: "100%",
+          }}
+        >
+          {segments.map((seg, idx) => {
+            const fill = interpolate(frame, [seg.start, seg.end], [0, 100], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            });
+            return (
+              <div
+                key={idx}
+                style={{
+                  flex: 1,
+                  height: 6,
+                  borderRadius: 99,
+                  background: "rgba(255,255,255,0.13)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${fill}%`,
+                    height: "100%",
+                    borderRadius: 99,
+                    background: `linear-gradient(90deg, ${accentColor}, ${secondaryColor})`,
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
     </AbsoluteFill>
   );
 };
 
 /**
- * SCENE 1: Breaking Case Headline Reveal
- * "Siswi SMAN 7 Malang, 17 tahun, meninggal setelah diduga dikeroyok empat remaja seusianya."
+ * SCENE 1 (0.0s - 4.4s): Subject & Age Identity
+ * "Siswi SMAN 7 Malang, 17 tahun,"
  */
-const SceneBreakingCase: React.FC<HookTransitionProps> = ({
+const SceneIdentity: React.FC<HookTransitionProps> = ({
   locationTag,
-  ageTag,
-  openingLine1,
-  openingLine2,
-  openingHighlight,
-  openingRest,
-  openingEnding,
+  cityTag,
+  subjectLine,
+  ageNumber,
+  ageUnit,
   accentColor,
   secondaryColor,
 }) => {
@@ -203,81 +353,55 @@ const SceneBreakingCase: React.FC<HookTransitionProps> = ({
   const { fps, width, height, durationInFrames } = useVideoConfig();
   const isPortrait = height > width;
 
-  // Opening camera flash & subtle push-in
-  const flashOpacity = interpolate(frame, [0, 8], [0.7, 0], {
+  const flashOpacity = interpolate(frame, [0, 9], [0.75, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const cameraScale = interpolate(frame, [0, durationInFrames], [1.0, 1.045], {
+  const cameraScale = interpolate(frame, [0, durationInFrames], [1.0, 1.05], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
 
-  // Staggered spring reveals
-  const badgeSpring = spring({
-    frame: Math.max(0, frame - 4),
+  const tagSpring = spring({
+    frame: Math.max(0, frame - 6),
     fps,
-    config: { damping: 18, stiffness: 180 },
+    config: { damping: 18, stiffness: 175 },
   });
-  const line1Spring = spring({
-    frame: Math.max(0, frame - 10),
-    fps,
-    config: { damping: 16, stiffness: 160 },
-  });
-  const line2Spring = spring({
-    frame: Math.max(0, frame - 22),
-    fps,
-    config: { damping: 15, stiffness: 170 },
-  });
-  const impactSpring = spring({
-    frame: Math.max(0, frame - 38),
-    fps,
-    config: { damping: 13, stiffness: 190 },
-  });
-  const restSpring = spring({
-    frame: Math.max(0, frame - 52),
+  const subjectSpring = spring({
+    frame: Math.max(0, frame - 16),
     fps,
     config: { damping: 16, stiffness: 155 },
   });
-  const endingSpring = spring({
-    frame: Math.max(0, frame - 66),
+  const ageCardSpring = spring({
+    frame: Math.max(0, frame - 44),
     fps,
-    config: { damping: 15, stiffness: 150 },
+    config: { damping: 14, stiffness: 170 },
   });
-
-  // Red highlighter bar sweep behind "meninggal"
-  const highlightWidth = interpolate(frame, [42, 62], [0, 100], {
+  const ruleProgress = interpolate(frame, [12, 42], [0, 100], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
 
-  // Impact micro-shake on frame 38-45
-  const impactShake =
-    frame >= 38 && frame <= 46
-      ? Math.sin((frame - 38) * 2.6) *
-        interpolate(frame, [38, 46], [8, 0], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-        })
-      : 0;
-
-  // 4 perpetrator indicator dots lighting up sequentially
-  const dots = [0, 1, 2, 3];
+  // Animated heartbeat / flatline ECG stroke
+  const ecgDraw = interpolate(frame, [52, 118], [520, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
 
   return (
     <AbsoluteFill style={{ fontFamily: FONT_FAMILY }}>
       <EditorialBackground
         accentColor={accentColor}
         secondaryColor={secondaryColor}
-        variant="breaking"
+        variant="identity"
       />
 
       <AbsoluteFill
         style={{
           justifyContent: "center",
           alignItems: "center",
-          padding: isPortrait ? "180px 72px" : "120px 130px",
-          transform: `scale(${cameraScale}) translateX(${impactShake}px)`,
+          padding: isPortrait ? "200px 72px" : "130px 140px",
+          transform: `scale(${cameraScale})`,
         }}
       >
         <div
@@ -286,23 +410,23 @@ const SceneBreakingCase: React.FC<HookTransitionProps> = ({
             maxWidth: isPortrait ? 940 : 1480,
             display: "flex",
             flexDirection: "column",
-            gap: isPortrait ? 28 : 22,
+            gap: isPortrait ? 34 : 26,
           }}
         >
-          {/* Metadata Tags */}
+          {/* Location Badges */}
           <div
             style={{
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
               gap: 14,
-              opacity: badgeSpring,
-              transform: `translateY(${interpolate(badgeSpring, [0, 1], [24, 0])}px)`,
+              opacity: tagSpring,
+              transform: `translateY(${interpolate(tagSpring, [0, 1], [24, 0])}px)`,
             }}
           >
             <div
               style={{
-                padding: "10px 22px",
+                padding: "11px 24px",
                 borderRadius: 10,
                 background: accentColor,
                 color: "#ffffff",
@@ -310,229 +434,150 @@ const SceneBreakingCase: React.FC<HookTransitionProps> = ({
                 fontWeight: 800,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
-                boxShadow: `0 10px 28px ${accentColor}66`,
+                boxShadow: `0 12px 30px ${accentColor}66`,
               }}
             >
               {locationTag}
             </div>
             <div
               style={{
-                padding: "10px 22px",
+                padding: "11px 22px",
                 borderRadius: 10,
-                background: "rgba(255,255,255,0.08)",
+                background: "rgba(255,255,255,0.07)",
                 border: "1px solid rgba(255,255,255,0.18)",
                 color: "#e2e8f0",
-                fontSize: isPortrait ? 24 : 21,
+                fontFamily: MONO_FONT,
+                fontSize: isPortrait ? 21 : 19,
                 fontWeight: 700,
                 letterSpacing: "0.06em",
-                textTransform: "uppercase",
               }}
             >
-              {ageTag}
+              {cityTag}
             </div>
           </div>
 
-          {/* Primary Headline Block */}
+          {/* Animated editorial accent rule */}
+          <div
+            style={{
+              width: `${ruleProgress}%`,
+              maxWidth: isPortrait ? 320 : 420,
+              height: 4,
+              borderRadius: 99,
+              background: `linear-gradient(90deg, ${accentColor}, ${secondaryColor})`,
+            }}
+          />
+
+          {/* "Siswi SMAN 7 Malang," with masked clip reveal */}
+          <div style={{ overflow: "hidden", paddingBottom: 8 }}>
+            <div
+              style={{
+                fontSize: isPortrait ? 92 : 88,
+                fontWeight: 800,
+                lineHeight: 1.08,
+                letterSpacing: "-0.035em",
+                color: "#ffffff",
+                opacity: subjectSpring,
+                transform: `translateY(${interpolate(subjectSpring, [0, 1], [90, 0])}px)`,
+              }}
+            >
+              {subjectLine}
+            </div>
+          </div>
+
+          {/* Dramatic Age Callout: "17 tahun," */}
           <div
             style={{
               display: "flex",
-              flexDirection: "column",
-              gap: isPortrait ? 14 : 10,
+              flexDirection: isPortrait ? "column" : "row",
+              alignItems: isPortrait ? "flex-start" : "center",
+              justifyContent: "space-between",
+              gap: isPortrait ? 26 : 40,
+              padding: isPortrait ? "34px 36px" : "28px 40px",
+              borderRadius: 28,
+              background:
+                "linear-gradient(145deg, rgba(239, 68, 68, 0.16) 0%, rgba(15, 23, 42, 0.84) 68%)",
+              border: `1.5px solid ${accentColor}88`,
+              boxShadow: `0 26px 64px rgba(0,0,0,0.48), 0 0 40px ${accentColor}26`,
+              opacity: ageCardSpring,
+              transform: `translateY(${interpolate(ageCardSpring, [0, 1], [48, 0])}px) scale(${interpolate(ageCardSpring, [0, 1], [0.94, 1])})`,
             }}
           >
-            {/* "Siswi SMAN 7 Malang," + "17 tahun," */}
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "baseline",
-                columnGap: 18,
-                rowGap: 6,
-              }}
-            >
+            <div style={{ display: "flex", alignItems: "baseline", gap: 22 }}>
               <span
                 style={{
-                  fontSize: isPortrait ? 78 : 74,
-                  fontWeight: 900,
-                  lineHeight: 1.08,
-                  letterSpacing: "-0.03em",
-                  color: "#ffffff",
-                  opacity: line1Spring,
-                  transform: `translateY(${interpolate(line1Spring, [0, 1], [38, 0])}px)`,
-                }}
-              >
-                {openingLine1}
-              </span>
-              <span
-                style={{
-                  fontSize: isPortrait ? 78 : 74,
-                  fontWeight: 900,
-                  lineHeight: 1.08,
-                  letterSpacing: "-0.03em",
+                  fontSize: isPortrait ? 132 : 124,
+                  fontWeight: 800,
+                  lineHeight: 0.92,
+                  letterSpacing: "-0.05em",
                   color: "#fca5a5",
-                  opacity: line2Spring,
-                  transform: `translateY(${interpolate(line2Spring, [0, 1], [38, 0])}px)`,
+                  textShadow: `0 0 42px ${accentColor}66`,
                 }}
               >
-                {openingLine2}
+                {ageNumber}
+              </span>
+              <span
+                style={{
+                  fontSize: isPortrait ? 76 : 72,
+                  fontWeight: 800,
+                  lineHeight: 1.0,
+                  letterSpacing: "-0.03em",
+                  color: "#ffffff",
+                }}
+              >
+                {ageUnit}
               </span>
             </div>
 
-            {/* "meninggal" with animated crimson highlighter sweep */}
+            {/* Subtle pulse-to-flatline visual motif */}
             <div
               style={{
                 display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: 20,
-                marginTop: isPortrait ? 12 : 8,
+                flexDirection: "column",
+                gap: 10,
+                width: isPortrait ? "100%" : 420,
               }}
             >
-              <span
-                style={{
-                  position: "relative",
-                  display: "inline-block",
-                  padding: isPortrait ? "8px 24px 12px" : "6px 22px 10px",
-                  fontSize: isPortrait ? 86 : 80,
-                  fontWeight: 900,
-                  lineHeight: 1.04,
-                  letterSpacing: "-0.035em",
-                  color: "#ffffff",
-                  opacity: impactSpring,
-                  transform: `scale(${interpolate(impactSpring, [0, 1], [1.14, 1])})`,
-                }}
+              <svg
+                width="100%"
+                height={isPortrait ? 70 : 64}
+                viewBox="0 0 420 70"
+                fill="none"
+                preserveAspectRatio="none"
               >
-                <span
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: `${highlightWidth}%`,
-                    background: `linear-gradient(90deg, ${accentColor}, #b91c1c)`,
-                    borderRadius: 14,
-                    zIndex: -1,
-                    boxShadow: `0 16px 40px ${accentColor}55`,
-                  }}
+                <path
+                  d="M 0 38 L 75 38 L 95 14 L 116 62 L 138 22 L 154 38 L 210 38 L 228 24 L 244 50 L 258 38 L 420 38"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-                {openingHighlight}
-              </span>
-
-              <span
+                <path
+                  d="M 0 38 L 75 38 L 95 14 L 116 62 L 138 22 L 154 38 L 210 38 L 228 24 L 244 50 L 258 38 L 420 38"
+                  stroke={accentColor}
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray="520"
+                  strokeDashoffset={ecgDraw}
+                />
+              </svg>
+              <div
                 style={{
-                  fontSize: isPortrait ? 66 : 64,
-                  fontWeight: 700,
-                  lineHeight: 1.15,
-                  letterSpacing: "-0.025em",
-                  color: "#e2e8f0",
-                  opacity: restSpring,
-                  transform: `translateY(${interpolate(restSpring, [0, 1], [32, 0])}px)`,
+                  fontFamily: MONO_FONT,
+                  fontSize: isPortrait ? 19 : 17,
+                  fontWeight: 600,
+                  letterSpacing: "0.08em",
+                  color: "#fca5a5",
                 }}
               >
-                {openingRest}
-              </span>
-            </div>
-
-            {/* "empat remaja seusianya." */}
-            <div
-              style={{
-                marginTop: isPortrait ? 8 : 4,
-                opacity: endingSpring,
-                transform: `translateY(${interpolate(endingSpring, [0, 1], [34, 0])}px)`,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: isPortrait ? 72 : 68,
-                  fontWeight: 900,
-                  lineHeight: 1.12,
-                  letterSpacing: "-0.03em",
-                  color: "#ffffff",
-                  borderBottom: `6px solid ${secondaryColor}`,
-                  paddingBottom: 6,
-                }}
-              >
-                {openingEnding}
-              </span>
-            </div>
-          </div>
-
-          {/* 4-dot visual emphasis card */}
-          <div
-            style={{
-              marginTop: isPortrait ? 34 : 20,
-              display: "flex",
-              alignItems: "center",
-              gap: 18,
-              opacity: interpolate(frame, [72, 86], [0, 1], {
-                extrapolateLeft: "clamp",
-                extrapolateRight: "clamp",
-              }),
-            }}
-          >
-            <div style={{ display: "flex", gap: 12 }}>
-              {dots.map((i) => {
-                const dotScale = spring({
-                  frame: Math.max(0, frame - (76 + i * 6)),
-                  fps,
-                  config: { damping: 14, stiffness: 200 },
-                });
-                return (
-                  <div
-                    key={i}
-                    style={{
-                      width: isPortrait ? 52 : 46,
-                      height: isPortrait ? 52 : 46,
-                      borderRadius: 14,
-                      background: "rgba(239, 68, 68, 0.16)",
-                      border: `2px solid ${accentColor}`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      transform: `scale(${dotScale})`,
-                      boxShadow: `0 0 20px ${accentColor}44`,
-                    }}
-                  >
-                    <svg
-                      width={isPortrait ? 26 : 22}
-                      height={isPortrait ? 26 : 22}
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <circle cx="12" cy="8" r="4" fill="#fca5a5" />
-                      <path
-                        d="M5 20c0-3.8 3.1-6 7-6s7 2.2 7 6"
-                        stroke="#fca5a5"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
-                );
-              })}
-            </div>
-            <div
-              style={{
-                fontFamily: MONO_FONT,
-                fontSize: isPortrait ? 22 : 20,
-                fontWeight: 600,
-                color: "#94a3b8",
-                letterSpacing: "0.04em",
-              }}
-            >
-              4 TERDUGA PELAKU • USIA REMAJA
+                PELAJAR • USIA REMAJA
+              </div>
             </div>
           </div>
         </div>
       </AbsoluteFill>
 
-      <EditorialFrameChrome
-        tag="KASUS VIRAL • MALANG"
-        accentColor={accentColor}
-        step={1}
-        totalSteps={3}
-        progress={frame / (durationInFrames * 3)}
-      />
-
-      {/* Cinematic flash */}
+      {/* Opening flash */}
       <AbsoluteFill
         style={{
           background: "#ffffff",
@@ -545,11 +590,12 @@ const SceneBreakingCase: React.FC<HookTransitionProps> = ({
 };
 
 /**
- * SCENE 2: Kolom Komentar & Media Sosial Storm
- * "Banyak yang bilang di kolom komentar, berita yang tersebar pada media sosial:"
+ * SCENE 2 (3.9s - 8.1s): The Shock Impact
+ * "meninggal setelah diduga dikeroyok"
  */
-const SceneSocialStorm: React.FC<HookTransitionProps> = ({
-  socialLead,
+const SceneImpact: React.FC<HookTransitionProps> = ({
+  impactWord,
+  causeLine,
   accentColor,
   secondaryColor,
 }) => {
@@ -557,144 +603,612 @@ const SceneSocialStorm: React.FC<HookTransitionProps> = ({
   const { fps, width, height, durationInFrames } = useVideoConfig();
   const isPortrait = height > width;
 
-  const headlineSpring = spring({
-    frame: Math.max(0, frame - 8),
-    fps,
-    config: { damping: 16, stiffness: 160 },
+  const cameraScale = interpolate(frame, [0, durationInFrames], [1.0, 1.055], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
   });
 
-  const bgScrollY = interpolate(frame, [0, durationInFrames], [40, -90]);
+  // Dramatic hit on "meninggal"
+  const impactSpring = spring({
+    frame: Math.max(0, frame - 10),
+    fps,
+    config: { damping: 12, stiffness: 210 },
+  });
 
-  const ghostComments = [
-    {
-      user: "@warganet_mlg",
-      time: "1m",
-      likes: "2.4rb",
-      widthPct: 86,
-      delay: 14,
-      hot: true,
-    },
-    {
-      user: "@berita_hariini",
-      time: "3m",
-      likes: "1.8rb",
-      widthPct: 78,
-      delay: 26,
-      hot: false,
-    },
-    {
-      user: "@suara_publik",
-      time: "4m",
-      likes: "3.1rb",
-      widthPct: 92,
-      delay: 38,
-      hot: true,
-    },
-  ];
+  // Crimson sweep bar behind "meninggal"
+  const highlightWidth = interpolate(frame, [14, 34], [0, 100], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
 
-  // Animated notification counter climbing rapidly
-  const commentCount = Math.floor(
-    interpolate(frame, [10, 95], [142, 4892], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }),
-  );
+  // Micro-shake on impact (frames 10..20)
+  const shakeX =
+    frame >= 10 && frame <= 20
+      ? Math.sin((frame - 10) * 2.8) *
+        interpolate(frame, [10, 20], [11, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        })
+      : 0;
+
+  // Crimson flash pulse on impact
+  const impactFlash = interpolate(frame, [10, 13, 24], [0, 0.24, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  // Vertical divider growth
+  const dividerHeight = interpolate(frame, [38, 60], [0, 100], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  // Word-by-word reveal for "setelah diduga dikeroyok"
+  const causeWords = causeLine.trim().split(/\s+/);
+
+  // Underline sweep under final word ("dikeroyok")
+  const underlineWidth = interpolate(frame, [74, 100], [0, 100], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
 
   return (
     <AbsoluteFill style={{ fontFamily: FONT_FAMILY }}>
       <EditorialBackground
         accentColor={accentColor}
         secondaryColor={secondaryColor}
-        variant="social"
+        variant="impact"
       />
 
-      {/* Blurred background news/feed ticker cards */}
+      {/* Dramatic crimson spotlight shaft */}
       <div
         style={{
           position: "absolute",
-          inset: 0,
-          opacity: 0.16,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: 28,
-          padding: isPortrait ? "0 60px" : "0 180px",
-          transform: `translateY(${bgScrollY}px) rotate(-3deg) scale(1.08)`,
+          top: 0,
+          left: "50%",
+          width: isPortrait ? 680 : 960,
+          height: "100%",
+          transform: "translateX(-50%)",
+          background: `radial-gradient(ellipse at 50% 44%, ${accentColor}30 0%, transparent 68%)`,
           pointerEvents: "none",
         }}
-      >
-        {[0, 1, 2, 3, 4].map((idx) => (
-          <div
-            key={idx}
-            style={{
-              height: 110,
-              borderRadius: 20,
-              background: "rgba(255,255,255,0.08)",
-              border: "1px solid rgba(255,255,255,0.14)",
-              padding: "20px 28px",
-              display: "flex",
-              alignItems: "center",
-              gap: 20,
-            }}
-          >
-            <div
-              style={{
-                width: 54,
-                height: 54,
-                borderRadius: "50%",
-                background: idx % 2 === 0 ? accentColor : secondaryColor,
-                opacity: 0.6,
-              }}
-            />
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 12 }}>
-              <div
-                style={{
-                  width: `${45 + (idx % 3) * 18}%`,
-                  height: 14,
-                  borderRadius: 8,
-                  background: "rgba(255,255,255,0.4)",
-                }}
-              />
-              <div
-                style={{
-                  width: `${65 + (idx % 2) * 20}%`,
-                  height: 12,
-                  borderRadius: 8,
-                  background: "rgba(255,255,255,0.22)",
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
+      />
 
-      {/* Main Content */}
       <AbsoluteFill
         style={{
           justifyContent: "center",
           alignItems: "center",
-          padding: isPortrait ? "180px 72px" : "110px 140px",
+          padding: isPortrait ? "200px 72px" : "130px 140px",
+          transform: `scale(${cameraScale}) translateX(${shakeX}px)`,
         }}
       >
         <div
           style={{
             width: "100%",
-            maxWidth: isPortrait ? 940 : 1420,
+            maxWidth: isPortrait ? 940 : 1480,
             display: "flex",
             flexDirection: "column",
-            gap: isPortrait ? 40 : 30,
+            alignItems: "flex-start",
+            gap: isPortrait ? 44 : 34,
           }}
         >
-          {/* Social Storm Pill + Live Comment Counter */}
+          {/* Huge crimson-backed "meninggal" */}
+          <div
+            style={{
+              position: "relative",
+              display: "inline-block",
+              padding: isPortrait ? "16px 34px 20px" : "14px 36px 18px",
+              opacity: impactSpring,
+              transform: `scale(${interpolate(impactSpring, [0, 1], [1.22, 1])})`,
+            }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                width: `${highlightWidth}%`,
+                borderRadius: 18,
+                background: `linear-gradient(90deg, ${accentColor} 0%, #b91c1c 100%)`,
+                boxShadow: `0 22px 58px ${accentColor}66`,
+              }}
+            />
+            <span
+              style={{
+                position: "relative",
+                fontSize: isPortrait ? 116 : 114,
+                fontWeight: 800,
+                lineHeight: 1.0,
+                letterSpacing: "-0.04em",
+                color: "#ffffff",
+              }}
+            >
+              {impactWord}
+            </span>
+          </div>
+
+          {/* Left-bordered editorial block for "setelah diduga dikeroyok" */}
           <div
             style={{
               display: "flex",
-              flexWrap: "wrap",
+              alignItems: "stretch",
+              gap: isPortrait ? 28 : 34,
+              width: "100%",
+            }}
+          >
+            <div
+              style={{
+                width: 8,
+                borderRadius: 99,
+                background: "rgba(255,255,255,0.12)",
+                overflow: "hidden",
+                flexShrink: 0,
+              }}
+            >
+              <div
+                style={{
+                  width: "100%",
+                  height: `${dividerHeight}%`,
+                  background: `linear-gradient(180deg, ${accentColor}, ${secondaryColor})`,
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                columnGap: isPortrait ? 22 : 26,
+                rowGap: isPortrait ? 14 : 10,
+                alignItems: "baseline",
+              }}
+            >
+              {causeWords.map((word, idx) => {
+                const isLast = idx === causeWords.length - 1;
+                const wordSpring = spring({
+                  frame: Math.max(0, frame - (44 + idx * 12)),
+                  fps,
+                  config: { damping: 16, stiffness: 165 },
+                });
+
+                return (
+                  <div
+                    key={`${word}-${idx}`}
+                    style={{
+                      position: "relative",
+                      overflow: "hidden",
+                      paddingBottom: isLast ? 14 : 6,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "inline-block",
+                        fontSize: isPortrait ? 80 : 78,
+                        fontWeight: isLast ? 800 : 700,
+                        lineHeight: 1.12,
+                        letterSpacing: "-0.03em",
+                        color: isLast ? "#ffffff" : "#cbd5e1",
+                        opacity: wordSpring,
+                        transform: `translateY(${interpolate(wordSpring, [0, 1], [68, 0])}px)`,
+                      }}
+                    >
+                      {word}
+                    </span>
+
+                    {isLast && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          left: 0,
+                          bottom: 2,
+                          height: 7,
+                          width: `${underlineWidth}%`,
+                          borderRadius: 99,
+                          background: `linear-gradient(90deg, ${accentColor}, ${secondaryColor})`,
+                          boxShadow: `0 0 20px ${accentColor}77`,
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </AbsoluteFill>
+
+      {/* Crimson impact flash */}
+      <AbsoluteFill
+        style={{
+          background: accentColor,
+          opacity: impactFlash,
+          pointerEvents: "none",
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * SCENE 3 (7.6s - 11.8s): The Four Perpetrators
+ * "empat remaja seusianya."
+ */
+const ScenePerpetrators: React.FC<HookTransitionProps> = ({
+  perpetratorCount,
+  perpetratorLine,
+  accentColor,
+  secondaryColor,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height, durationInFrames } = useVideoConfig();
+  const isPortrait = height > width;
+
+  const cameraScale = interpolate(frame, [0, durationInFrames], [1.0, 1.05], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  const countSpring = spring({
+    frame: Math.max(0, frame - 10),
+    fps,
+    config: { damping: 14, stiffness: 185 },
+  });
+  const lineSpring = spring({
+    frame: Math.max(0, frame - 26),
+    fps,
+    config: { damping: 16, stiffness: 160 },
+  });
+  const connectorProgress = interpolate(frame, [28, 72], [0, 100], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const accentUnderline = interpolate(frame, [46, 76], [0, 100], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  const nodes = [0, 1, 2, 3];
+
+  return (
+    <AbsoluteFill style={{ fontFamily: FONT_FAMILY }}>
+      <EditorialBackground
+        accentColor={accentColor}
+        secondaryColor={secondaryColor}
+        variant="suspects"
+      />
+
+      <AbsoluteFill
+        style={{
+          justifyContent: "center",
+          alignItems: "center",
+          padding: isPortrait ? "200px 68px" : "130px 140px",
+          transform: `scale(${cameraScale})`,
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: isPortrait ? 940 : 1480,
+            display: "flex",
+            flexDirection: "column",
+            gap: isPortrait ? 44 : 34,
+          }}
+        >
+          {/* 4-Suspect Silhouette Node Matrix */}
+          <div style={{ position: "relative", width: "100%" }}>
+            {/* Connecting horizontal pulse line */}
+            <div
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: "10%",
+                right: "10%",
+                height: 3,
+                background: "rgba(255,255,255,0.1)",
+                transform: "translateY(-50%)",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  width: `${connectorProgress}%`,
+                  height: "100%",
+                  background: `linear-gradient(90deg, ${accentColor}, ${secondaryColor})`,
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                position: "relative",
+                display: "grid",
+                gridTemplateColumns: "repeat(4, 1fr)",
+                gap: isPortrait ? 18 : 26,
+              }}
+            >
+              {nodes.map((idx) => {
+                const nodeSpring = spring({
+                  frame: Math.max(0, frame - (16 + idx * 10)),
+                  fps,
+                  config: { damping: 13, stiffness: 195 },
+                });
+                const isAmber = idx % 2 === 1;
+                const borderCol = isAmber ? secondaryColor : accentColor;
+
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      borderRadius: 24,
+                      padding: isPortrait ? "28px 14px" : "30px 20px",
+                      background:
+                        "linear-gradient(160deg, rgba(255,255,255,0.09) 0%, rgba(15, 23, 42, 0.88) 70%)",
+                      border: `2px solid ${borderCol}`,
+                      boxShadow: `0 20px 44px rgba(0,0,0,0.48), 0 0 28px ${borderCol}33`,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: 14,
+                      opacity: nodeSpring,
+                      transform: `translateY(${interpolate(nodeSpring, [0, 1], [44, 0])}px) scale(${interpolate(nodeSpring, [0, 1], [0.84, 1])})`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: isPortrait ? 76 : 72,
+                        height: isPortrait ? 76 : 72,
+                        borderRadius: "50%",
+                        background: isAmber
+                          ? "rgba(245, 158, 11, 0.18)"
+                          : "rgba(239, 68, 68, 0.2)",
+                        border: `2px solid ${borderCol}`,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <svg
+                        width={isPortrait ? 38 : 36}
+                        height={isPortrait ? 38 : 36}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <circle
+                          cx="12"
+                          cy="8"
+                          r="4"
+                          fill={isAmber ? "#fde68a" : "#fca5a5"}
+                        />
+                        <path
+                          d="M4.5 20.5c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5"
+                          stroke={isAmber ? "#fde68a" : "#fca5a5"}
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: MONO_FONT,
+                        fontSize: isPortrait ? 22 : 20,
+                        fontWeight: 800,
+                        letterSpacing: "0.08em",
+                        color: isAmber ? "#fde68a" : "#fecaca",
+                      }}
+                    >
+                      0{idx + 1}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Headline: "empat remaja seusianya." */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: isPortrait ? 16 : 12,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "baseline",
+                columnGap: 24,
+                rowGap: 10,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: isPortrait ? 104 : 100,
+                  fontWeight: 800,
+                  lineHeight: 1.02,
+                  letterSpacing: "-0.04em",
+                  color: secondaryColor,
+                  textShadow: `0 0 42px ${secondaryColor}44`,
+                  opacity: countSpring,
+                  transform: `translateY(${interpolate(countSpring, [0, 1], [54, 0])}px)`,
+                }}
+              >
+                {perpetratorCount}
+              </span>
+
+              <span
+                style={{
+                  position: "relative",
+                  display: "inline-block",
+                  paddingBottom: 12,
+                  fontSize: isPortrait ? 88 : 88,
+                  fontWeight: 800,
+                  lineHeight: 1.06,
+                  letterSpacing: "-0.035em",
+                  color: "#ffffff",
+                  opacity: lineSpring,
+                  transform: `translateY(${interpolate(lineSpring, [0, 1], [54, 0])}px)`,
+                }}
+              >
+                {perpetratorLine}
+                <span
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    bottom: 0,
+                    width: `${accentUnderline}%`,
+                    height: 7,
+                    borderRadius: 99,
+                    background: `linear-gradient(90deg, ${secondaryColor}, ${accentColor})`,
+                  }}
+                />
+              </span>
+            </div>
+
+            <div
+              style={{
+                fontFamily: MONO_FONT,
+                fontSize: isPortrait ? 22 : 20,
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                color: "#94a3b8",
+                opacity: interpolate(frame, [52, 70], [0, 1], {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                }),
+              }}
+            >
+              4 TERDUGA PELAKU • USIA SEBAYA
+            </div>
+          </div>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * SCENE 4 (11.3s - 16.0s): Full Redaksi Lock-Up + Cut-Ready Hook Outro Transition
+ * "Siswi SMAN 7 Malang, 17 tahun, meninggal setelah diduga dikeroyok empat remaja seusianya."
+ */
+const SceneFullRecap: React.FC<HookTransitionProps> = ({
+  locationTag,
+  subjectLine,
+  ageNumber,
+  ageUnit,
+  impactWord,
+  causeLine,
+  perpetratorCount,
+  perpetratorLine,
+  accentColor,
+  secondaryColor,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height, durationInFrames } = useVideoConfig();
+  const isPortrait = height > width;
+
+  const cardSpring = spring({
+    frame: Math.max(0, frame - 6),
+    fps,
+    config: { damping: 16, stiffness: 155 },
+  });
+
+  // Closing tension zoom into the cut
+  const closingZoom = interpolate(
+    frame,
+    [76, durationInFrames],
+    [1.0, 1.07],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
+
+  // Subtle sequential emphasis sweep across the full sentence
+  const p1Highlight = interpolate(frame, [12, 24], [0.55, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const p2Highlight = interpolate(frame, [30, 44], [0.4, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const p3Highlight = interpolate(frame, [52, 68], [0.4, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const pillFill = interpolate(frame, [34, 52], [0, 100], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  // Cut-ready outro shutter flash (final 10 frames)
+  const outroFlash = interpolate(
+    frame,
+    [durationInFrames - 10, durationInFrames - 2, durationInFrames],
+    [0, 0.72, 0.95],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
+
+  // Subtle horizontal pulse arrow for transition cue into main video
+  const arrowDrift = Math.sin(frame / 6) * 8;
+
+  return (
+    <AbsoluteFill style={{ fontFamily: FONT_FAMILY }}>
+      <EditorialBackground
+        accentColor={accentColor}
+        secondaryColor={secondaryColor}
+        variant="recap"
+      />
+
+      <AbsoluteFill
+        style={{
+          justifyContent: "center",
+          alignItems: "center",
+          padding: isPortrait ? "190px 62px" : "120px 120px",
+          transform: `scale(${closingZoom})`,
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: isPortrait ? 956 : 1560,
+            borderRadius: 34,
+            padding: isPortrait ? "54px 48px" : "56px 64px",
+            background:
+              "linear-gradient(155deg, rgba(15, 23, 42, 0.88) 0%, rgba(9, 10, 16, 0.94) 100%)",
+            border: "1.5px solid rgba(255,255,255,0.16)",
+            boxShadow: `0 34px 90px rgba(0,0,0,0.68), 0 0 60px ${accentColor}24`,
+            position: "relative",
+            overflow: "hidden",
+            opacity: cardSpring,
+            transform: `translateY(${interpolate(cardSpring, [0, 1], [44, 0])}px) scale(${interpolate(cardSpring, [0, 1], [0.94, 1])})`,
+            display: "flex",
+            flexDirection: "column",
+            gap: isPortrait ? 34 : 28,
+          }}
+        >
+          {/* Left crimson editorial accent bar */}
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 10,
+              background: `linear-gradient(180deg, ${accentColor} 0%, ${secondaryColor} 100%)`,
+            }}
+          />
+
+          {/* Top eyebrow inside card */}
+          <div
+            style={{
+              display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               gap: 16,
-              opacity: headlineSpring,
-              transform: `translateY(${interpolate(headlineSpring, [0, 1], [30, 0])}px)`,
             }}
           >
             <div
@@ -702,605 +1216,130 @@ const SceneSocialStorm: React.FC<HookTransitionProps> = ({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 12,
-                padding: "12px 24px",
+                padding: "9px 20px",
                 borderRadius: 999,
-                background: "rgba(245, 158, 11, 0.16)",
-                border: `1.5px solid ${secondaryColor}`,
-                color: "#fde68a",
-                fontSize: isPortrait ? 24 : 21,
+                background: "rgba(239, 68, 68, 0.18)",
+                border: `1px solid ${accentColor}99`,
+                fontFamily: MONO_FONT,
+                fontSize: isPortrait ? 20 : 18,
                 fontWeight: 800,
-                letterSpacing: "0.06em",
+                letterSpacing: "0.08em",
+                color: "#fecaca",
               }}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              {locationTag} • {ageNumber} {ageUnit.replace(/,$/, "").toUpperCase()}
+            </div>
+
+            <div
+              style={{
+                fontFamily: MONO_FONT,
+                fontSize: isPortrait ? 19 : 17,
+                fontWeight: 700,
+                color: "#94a3b8",
+                letterSpacing: "0.08em",
+              }}
+            >
+              SOROTAN
+            </div>
+          </div>
+
+          {/* Complete exact redaksi lock-up */}
+          <div
+            style={{
+              fontSize: isPortrait ? 64 : 62,
+              fontWeight: 800,
+              lineHeight: 1.24,
+              letterSpacing: "-0.028em",
+              color: "#ffffff",
+            }}
+          >
+            <span style={{ opacity: p1Highlight }}>
+              {subjectLine}{" "}
+              <span style={{ color: "#fca5a5" }}>
+                {ageNumber} {ageUnit}
+              </span>{" "}
+            </span>
+            <span
+              style={{
+                position: "relative",
+                display: "inline-block",
+                padding: "2px 18px 6px",
+                margin: "0 4px",
+                opacity: p2Highlight,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: `${pillFill}%`,
+                  borderRadius: 12,
+                  background: `linear-gradient(90deg, ${accentColor}, #b91c1c)`,
+                  zIndex: 0,
+                }}
+              />
+              <span style={{ position: "relative", zIndex: 1, color: "#ffffff" }}>
+                {impactWord}
+              </span>
+            </span>{" "}
+            <span style={{ opacity: p2Highlight, color: "#e2e8f0", fontWeight: 700 }}>
+              {causeLine}{" "}
+            </span>
+            <span
+              style={{
+                opacity: p3Highlight,
+                color: "#fde68a",
+                borderBottom: `5px solid ${secondaryColor}`,
+                paddingBottom: 3,
+              }}
+            >
+              {perpetratorCount} {perpetratorLine}
+            </span>
+          </div>
+
+          {/* Transition-ready bottom divider & cue */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingTop: 22,
+              borderTop: "1px solid rgba(255,255,255,0.12)",
+              fontFamily: MONO_FONT,
+              fontSize: isPortrait ? 20 : 18,
+              fontWeight: 700,
+              letterSpacing: "0.08em",
+              color: "#cbd5e1",
+            }}
+          >
+            <span>BERLANJUT KE PEMBAHASAN</span>
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                color: secondaryColor,
+                transform: `translateX(${arrowDrift}px)`,
+              }}
+            >
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
                 <path
-                  d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
-                  stroke="#fde68a"
-                  strokeWidth="2.2"
+                  d="M5 12h14m0 0l-6-6m6 6l-6 6"
+                  stroke={secondaryColor}
+                  strokeWidth="2.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
-              KOLOM KOMENTAR • MEDIA SOSIAL
-            </div>
-
-            <div
-              style={{
-                fontFamily: MONO_FONT,
-                fontSize: isPortrait ? 26 : 22,
-                fontWeight: 800,
-                color: "#f8fafc",
-                padding: "10px 22px",
-                borderRadius: 12,
-                background: "rgba(239, 68, 68, 0.18)",
-                border: `1px solid ${accentColor}88`,
-              }}
-            >
-              +{commentCount.toLocaleString("id-ID")} KOMENTAR
-            </div>
-          </div>
-
-          {/* Main Editorial Text */}
-          <div
-            style={{
-              fontSize: isPortrait ? 68 : 66,
-              fontWeight: 800,
-              lineHeight: 1.18,
-              letterSpacing: "-0.03em",
-              color: "#ffffff",
-              opacity: headlineSpring,
-              transform: `translateY(${interpolate(headlineSpring, [0, 1], [40, 0])}px)`,
-            }}
-          >
-            {socialLead}
-          </div>
-
-          {/* Pop-in social comment preview stream */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: isPortrait ? 18 : 14,
-              marginTop: isPortrait ? 12 : 4,
-            }}
-          >
-            {ghostComments.map((item, idx) => {
-              const pop = spring({
-                frame: Math.max(0, frame - item.delay),
-                fps,
-                config: { damping: 14, stiffness: 170 },
-              });
-              const slideX = interpolate(
-                pop,
-                [0, 1],
-                [idx % 2 === 0 ? -60 : 60, 0],
-              );
-
-              return (
-                <div
-                  key={item.user}
-                  style={{
-                    width: `${item.widthPct}%`,
-                    alignSelf: idx % 2 === 0 ? "flex-start" : "flex-end",
-                    padding: isPortrait ? "22px 28px" : "16px 24px",
-                    borderRadius: 22,
-                    background:
-                      "linear-gradient(135deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03))",
-                    border: item.hot
-                      ? `1.5px solid ${accentColor}66`
-                      : "1px solid rgba(255,255,255,0.14)",
-                    boxShadow: "0 18px 40px rgba(0,0,0,0.4)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    opacity: pop,
-                    transform: `translateX(${slideX}px) scale(${interpolate(pop, [0, 1], [0.92, 1])})`,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-                    <div
-                      style={{
-                        width: isPortrait ? 48 : 42,
-                        height: isPortrait ? 48 : 42,
-                        borderRadius: "50%",
-                        background: item.hot
-                          ? `linear-gradient(135deg, ${accentColor}, #fb7185)`
-                          : `linear-gradient(135deg, ${secondaryColor}, #38bdf8)`,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontWeight: 800,
-                        fontSize: 20,
-                        color: "#ffffff",
-                      }}
-                    >
-                      {item.user.slice(1, 2).toUpperCase()}
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <span
-                          style={{
-                            fontSize: isPortrait ? 24 : 20,
-                            fontWeight: 700,
-                            color: "#f8fafc",
-                          }}
-                        >
-                          {item.user}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: isPortrait ? 18 : 16,
-                            color: "#64748b",
-                          }}
-                        >
-                          • {item.time} lalu
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 8,
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: isPortrait ? 210 : 250,
-                            height: 11,
-                            borderRadius: 6,
-                            background: "rgba(255,255,255,0.22)",
-                          }}
-                        />
-                        <span
-                          style={{
-                            width: isPortrait ? 90 : 120,
-                            height: 11,
-                            borderRadius: 6,
-                            background: "rgba(255,255,255,0.12)",
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      fontFamily: MONO_FONT,
-                      fontSize: isPortrait ? 22 : 18,
-                      fontWeight: 700,
-                      color: item.hot ? "#fca5a5" : "#fde68a",
-                    }}
-                  >
-                    ▲ {item.likes}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      <EditorialFrameChrome
-        tag="REAKSI WARGANET"
-        accentColor={secondaryColor}
-        step={2}
-        totalSteps={3}
-        progress={0.34 + (frame / durationInFrames) * 0.33}
-      />
-    </AbsoluteFill>
-  );
-};
-
-/**
- * SCENE 3: Dual Viral Comment Clash
- * "'Hukum mati aja!' atau 'Paling cuma dipulangkan ke orang tua.'"
- */
-const SceneQuoteClash: React.FC<HookTransitionProps> = ({
-  quoteLeft,
-  quoteRight,
-  accentColor,
-  secondaryColor,
-}) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height, durationInFrames } = useVideoConfig();
-  const isPortrait = height > width;
-
-  // Card 1 slam-in
-  const card1Spring = spring({
-    frame: Math.max(0, frame - 6),
-    fps,
-    config: { damping: 14, stiffness: 185 },
-  });
-
-  // "ATAU" clash badge snap
-  const orSpring = spring({
-    frame: Math.max(0, frame - 38),
-    fps,
-    config: { damping: 12, stiffness: 220 },
-  });
-
-  // Card 2 slam-in from opposite direction
-  const card2Spring = spring({
-    frame: Math.max(0, frame - 50),
-    fps,
-    config: { damping: 14, stiffness: 185 },
-  });
-
-  // Subtle closing tension zoom
-  const closingZoom = interpolate(
-    frame,
-    [95, durationInFrames],
-    [1.0, 1.055],
-    {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    },
-  );
-
-  // Subtle cut-ready flash at very end (frames 145-150)
-  const outroFlash = interpolate(frame, [durationInFrames - 6, durationInFrames], [0, 0.35], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-  // Ticking reaction counts
-  const angryCount = Math.floor(
-    interpolate(frame, [12, 130], [1240, 4820], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }),
-  );
-  const skepticCount = Math.floor(
-    interpolate(frame, [54, 135], [890, 3490], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }),
-  );
-
-  return (
-    <AbsoluteFill style={{ fontFamily: FONT_FAMILY }}>
-      <EditorialBackground
-        accentColor={accentColor}
-        secondaryColor={secondaryColor}
-        variant="clash"
-      />
-
-      <AbsoluteFill
-        style={{
-          justifyContent: "center",
-          alignItems: "center",
-          padding: isPortrait ? "190px 64px 150px" : "120px 100px",
-          transform: `scale(${closingZoom})`,
-        }}
-      >
-        <div
-          style={{
-            width: "100%",
-            maxWidth: isPortrait ? 950 : 1680,
-            display: "flex",
-            flexDirection: isPortrait ? "column" : "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: isPortrait ? 28 : 34,
-          }}
-        >
-          {/* QUOTE CARD 1: 'Hukum mati aja!' */}
-          <div
-            style={{
-              flex: 1,
-              width: "100%",
-              borderRadius: 32,
-              padding: isPortrait ? "44px 42px" : "48px 44px",
-              background:
-                "linear-gradient(155deg, rgba(239, 68, 68, 0.22) 0%, rgba(15, 23, 42, 0.86) 65%)",
-              border: `2px solid ${accentColor}`,
-              boxShadow: `0 28px 70px rgba(0,0,0,0.55), 0 0 42px ${accentColor}33`,
-              opacity: card1Spring,
-              transform: `translate${isPortrait ? "X" : "Y"}(${interpolate(card1Spring, [0, 1], [-120, 0])}px) scale(${interpolate(card1Spring, [0, 1], [0.9, 1])})`,
-              display: "flex",
-              flexDirection: "column",
-              gap: 24,
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: "50%",
-                    background: `linear-gradient(135deg, ${accentColor}, #fb7185)`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 22,
-                    fontWeight: 900,
-                    color: "#ffffff",
-                  }}
-                >
-                  !
-                </div>
-                <div>
-                  <div
-                    style={{
-                      fontSize: isPortrait ? 24 : 21,
-                      fontWeight: 700,
-                      color: "#f8fafc",
-                    }}
-                  >
-                    @komentar_viral
-                  </div>
-                  <div
-                    style={{
-                      fontSize: isPortrait ? 18 : 16,
-                      color: "#fca5a5",
-                      fontFamily: MONO_FONT,
-                    }}
-                  >
-                    KOMENTAR TERATAS
-                  </div>
-                </div>
-              </div>
-              <div
-                style={{
-                  padding: "8px 16px",
-                  borderRadius: 999,
-                  background: "rgba(239,68,68,0.22)",
-                  border: `1px solid ${accentColor}`,
-                  fontSize: isPortrait ? 20 : 18,
-                  fontWeight: 800,
-                  color: "#fecaca",
-                }}
-              >
-                EMOSI PUBLIK
-              </div>
-            </div>
-
-            <div
-              style={{
-                fontSize: isPortrait ? 72 : 64,
-                fontWeight: 900,
-                lineHeight: 1.12,
-                letterSpacing: "-0.03em",
-                color: "#ffffff",
-                paddingLeft: 20,
-                borderLeft: `7px solid ${accentColor}`,
-              }}
-            >
-              {quoteLeft}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 24,
-                fontFamily: MONO_FONT,
-                fontSize: isPortrait ? 22 : 19,
-                color: "#cbd5e1",
-                paddingTop: 10,
-                borderTop: "1px solid rgba(255,255,255,0.12)",
-              }}
-            >
-              <span
-                style={{
-                  color: "#fca5a5",
-                  fontWeight: 700,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="#fca5a5">
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                </svg>
-                {angryCount.toLocaleString("id-ID")}
-              </span>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
-                    stroke="#cbd5e1"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                619 balasan
-              </span>
-            </div>
-          </div>
-
-          {/* CENTER CLASH DIVIDER: "ATAU" */}
-          <div
-            style={{
-              flexShrink: 0,
-              width: isPortrait ? 132 : 118,
-              height: isPortrait ? 132 : 118,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg, #ffffff 0%, #e2e8f0 100%)",
-              color: "#09090d",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: isPortrait ? 34 : 30,
-              fontWeight: 900,
-              letterSpacing: "0.06em",
-              boxShadow:
-                "0 0 0 10px rgba(255,255,255,0.12), 0 20px 50px rgba(0,0,0,0.65)",
-              opacity: orSpring,
-              transform: `scale(${interpolate(orSpring, [0, 1], [0.3, 1])}) rotate(${interpolate(orSpring, [0, 1], [-18, 0])}deg)`,
-              zIndex: 2,
-            }}
-          >
-            ATAU
-          </div>
-
-          {/* QUOTE CARD 2: 'Paling cuma dipulangkan ke orang tua.' */}
-          <div
-            style={{
-              flex: 1,
-              width: "100%",
-              borderRadius: 32,
-              padding: isPortrait ? "44px 42px" : "48px 44px",
-              background:
-                "linear-gradient(155deg, rgba(245, 158, 11, 0.2) 0%, rgba(15, 23, 42, 0.88) 65%)",
-              border: `2px solid ${secondaryColor}`,
-              boxShadow: `0 28px 70px rgba(0,0,0,0.55), 0 0 42px ${secondaryColor}2e`,
-              opacity: card2Spring,
-              transform: `translate${isPortrait ? "X" : "Y"}(${interpolate(card2Spring, [0, 1], [120, 0])}px) scale(${interpolate(card2Spring, [0, 1], [0.9, 1])})`,
-              display: "flex",
-              flexDirection: "column",
-              gap: 24,
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: "50%",
-                    background: `linear-gradient(135deg, ${secondaryColor}, #fbbf24)`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 22,
-                    fontWeight: 900,
-                    color: "#09090d",
-                  }}
-                >
-                  ?
-                </div>
-                <div>
-                  <div
-                    style={{
-                      fontSize: isPortrait ? 24 : 21,
-                      fontWeight: 700,
-                      color: "#f8fafc",
-                    }}
-                  >
-                    @warganet_lain
-                  </div>
-                  <div
-                    style={{
-                      fontSize: isPortrait ? 18 : 16,
-                      color: "#fde68a",
-                      fontFamily: MONO_FONT,
-                    }}
-                  >
-                    BANYAK DISEBUT
-                  </div>
-                </div>
-              </div>
-              <div
-                style={{
-                  padding: "8px 16px",
-                  borderRadius: 999,
-                  background: "rgba(245, 158, 11, 0.2)",
-                  border: `1px solid ${secondaryColor}`,
-                  fontSize: isPortrait ? 20 : 18,
-                  fontWeight: 800,
-                  color: "#fef3c7",
-                }}
-              >
-                PESIMISME
-              </div>
-            </div>
-
-            <div
-              style={{
-                fontSize: isPortrait ? 58 : 52,
-                fontWeight: 900,
-                lineHeight: 1.16,
-                letterSpacing: "-0.03em",
-                color: "#ffffff",
-                paddingLeft: 20,
-                borderLeft: `7px solid ${secondaryColor}`,
-              }}
-            >
-              {quoteRight}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 24,
-                fontFamily: MONO_FONT,
-                fontSize: isPortrait ? 22 : 19,
-                color: "#cbd5e1",
-                paddingTop: 10,
-                borderTop: "1px solid rgba(255,255,255,0.12)",
-              }}
-            >
-              <span
-                style={{
-                  color: "#fde68a",
-                  fontWeight: 700,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="#fde68a">
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                </svg>
-                {skepticCount.toLocaleString("id-ID")}
-              </span>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
-                    stroke="#cbd5e1"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                412 balasan
-              </span>
             </div>
           </div>
         </div>
       </AbsoluteFill>
 
-      <EditorialFrameChrome
-        tag="DUA KUTUB KOMENTAR"
-        accentColor={accentColor}
-        step={3}
-        totalSteps={3}
-        progress={0.67 + (frame / durationInFrames) * 0.33}
-      />
-
-      {/* Cut-ready transition flash at end */}
+      {/* Cut-ready outro flash transition */}
       <AbsoluteFill
         style={{
-          background: "#ffffff",
+          background: `radial-gradient(circle at 50% 50%, #ffffff 0%, ${accentColor} 100%)`,
           opacity: outroFlash,
           pointerEvents: "none",
         }}
@@ -1309,37 +1348,54 @@ const SceneQuoteClash: React.FC<HookTransitionProps> = ({
   );
 };
 
-export const HOOK_DURATION_IN_FRAMES = 360; // 12 seconds @ 30fps
-
 export const HookTransitionVideo: React.FC<HookTransitionProps> = (props) => {
   useEditorialFonts();
 
   return (
-    <TransitionSeries>
-      <TransitionSeries.Sequence durationInFrames={125}>
-        <SceneBreakingCase {...props} />
-      </TransitionSeries.Sequence>
+    <AbsoluteFill style={{ background: "#050508" }}>
+      <TransitionSeries>
+        <TransitionSeries.Sequence durationInFrames={SCENE_1_DURATION}>
+          <SceneIdentity {...props} />
+        </TransitionSeries.Sequence>
 
-      <TransitionSeries.Transition
-        presentation={slide({ direction: "from-bottom" })}
-        timing={springTiming({
-          config: { damping: 200 },
-          durationInFrames: 16,
-        })}
+        <TransitionSeries.Transition
+          presentation={slide({ direction: "from-bottom" })}
+          timing={springTiming({
+            config: { damping: 200 },
+            durationInFrames: TRANSITION_1_DURATION,
+          })}
+        />
+
+        <TransitionSeries.Sequence durationInFrames={SCENE_2_DURATION}>
+          <SceneImpact {...props} />
+        </TransitionSeries.Sequence>
+
+        <TransitionSeries.Transition
+          presentation={wipe({ direction: "from-left" })}
+          timing={linearTiming({ durationInFrames: TRANSITION_2_DURATION })}
+        />
+
+        <TransitionSeries.Sequence durationInFrames={SCENE_3_DURATION}>
+          <ScenePerpetrators {...props} />
+        </TransitionSeries.Sequence>
+
+        <TransitionSeries.Transition
+          presentation={slide({ direction: "from-right" })}
+          timing={springTiming({
+            config: { damping: 200 },
+            durationInFrames: TRANSITION_3_DURATION,
+          })}
+        />
+
+        <TransitionSeries.Sequence durationInFrames={SCENE_4_DURATION}>
+          <SceneFullRecap {...props} />
+        </TransitionSeries.Sequence>
+      </TransitionSeries>
+
+      <GlobalEditorialHud
+        accentColor={props.accentColor}
+        secondaryColor={props.secondaryColor}
       />
-
-      <TransitionSeries.Sequence durationInFrames={115}>
-        <SceneSocialStorm {...props} />
-      </TransitionSeries.Sequence>
-
-      <TransitionSeries.Transition
-        presentation={wipe({ direction: "from-left" })}
-        timing={linearTiming({ durationInFrames: 14 })}
-      />
-
-      <TransitionSeries.Sequence durationInFrames={150}>
-        <SceneQuoteClash {...props} />
-      </TransitionSeries.Sequence>
-    </TransitionSeries>
+    </AbsoluteFill>
   );
 };

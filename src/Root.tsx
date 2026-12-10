@@ -4,26 +4,12 @@ import { Logo } from "./HelloWorld/Logo";
 import { Title } from "./HelloWorld/Title";
 import { SignInVideo, signInSchema } from "./SignIn/SignInVideo";
 import {
+  HOOK_DEFAULT_PROPS,
   HOOK_DURATION_IN_FRAMES,
+  HOOK_FPS,
   HookTransitionVideo,
   hookTransitionSchema,
 } from "./HookVideo/HookTransitionVideo";
-
-const hookDefaultProps = {
-  locationTag: "SMAN 7 MALANG",
-  ageTag: "USIA 17 TAHUN",
-  openingLine1: "Siswi SMAN 7 Malang,",
-  openingLine2: "17 tahun,",
-  openingHighlight: "meninggal",
-  openingRest: "setelah diduga dikeroyok",
-  openingEnding: "empat remaja seusianya.",
-  socialLead:
-    "Banyak yang bilang di kolom komentar, berita yang tersebar pada media sosial:",
-  quoteLeft: "‘Hukum mati aja!’",
-  quoteRight: "‘Paling cuma dipulangkan ke orang tua.’",
-  accentColor: "#ef4444",
-  secondaryColor: "#f59e0b",
-};
 
 // Each <Composition> is an entry in the sidebar!
 
@@ -34,21 +20,21 @@ export const RemotionRoot: React.FC = () => {
         id="HookVertikal"
         component={HookTransitionVideo}
         durationInFrames={HOOK_DURATION_IN_FRAMES}
-        fps={30}
+        fps={HOOK_FPS}
         width={1080}
         height={1920}
         schema={hookTransitionSchema}
-        defaultProps={hookDefaultProps}
+        defaultProps={HOOK_DEFAULT_PROPS}
       />
       <Composition
         id="HookLandscape"
         component={HookTransitionVideo}
         durationInFrames={HOOK_DURATION_IN_FRAMES}
-        fps={30}
+        fps={HOOK_FPS}
         width={1920}
         height={1080}
         schema={hookTransitionSchema}
-        defaultProps={hookDefaultProps}
+        defaultProps={HOOK_DEFAULT_PROPS}
       />
       <Composition
         id="SignIn"
@@ -109,7 +95,6 @@ export const RemotionRoot: React.FC = () => {
           titleColor: "#000000",
         }}
       />
-
     </>
   );
 };
