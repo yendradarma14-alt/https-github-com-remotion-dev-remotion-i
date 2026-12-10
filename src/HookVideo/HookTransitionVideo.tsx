@@ -100,7 +100,13 @@ const useEditorialFonts = () => {
       }
     };
 
-    const timeout = window.setTimeout(finish, 4000);
+    const timeout = window.setTimeout(() => {
+      console.log(
+        "FONT_TIMEOUT",
+        Array.from(document.fonts).map((f) => `${f.family}|${f.weight}|${f.status}|${f.unicodeRange}`),
+      );
+      finish();
+    }, 4000);
     void Promise.all([
       document.fonts.load("600 32px 'Plus Jakarta Sans'"),
       document.fonts.load("700 32px 'Plus Jakarta Sans'"),
@@ -110,7 +116,15 @@ const useEditorialFonts = () => {
       document.fonts.load("800 22px 'JetBrains Mono'"),
       document.fonts.ready,
     ])
-      .catch(() => undefined)
+      .then(() => {
+        console.log(
+          "FONT_LOADED",
+          Array.from(document.fonts).map((f) => `${f.family}|${f.weight}|${f.status}`),
+        );
+      })
+      .catch((err) => {
+        console.log("FONT_ERR", String(err));
+      })
       .finally(() => {
         window.clearTimeout(timeout);
         finish();
