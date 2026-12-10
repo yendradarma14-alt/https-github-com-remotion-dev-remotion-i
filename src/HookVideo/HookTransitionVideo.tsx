@@ -1319,7 +1319,7 @@ const SceneFullRecap: React.FC<HookTransitionProps> = ({
           >
             <span style={{ opacity: p1Highlight }}>
               {subjectLine}{" "}
-              <span style={{ color: "#fca5a5" }}>
+              <span style={{ color: "#fca5a5", whiteSpace: "nowrap" }}>
                 {ageNumber} {ageUnit}
               </span>{" "}
             </span>
